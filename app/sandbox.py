@@ -55,6 +55,12 @@ def get_sandbox():
 
 def _prepare_workdir(code, input_files):
     workdir = tempfile.mkdtemp(prefix="sandboxfix-")
+    # mkdtemp makes the dir 0700 owned by the app user (root). The Docker
+    # backend bind-mounts it at /work and runs the code as nobody (65534),
+    # which then cannot even open main.py ("Permission denied"). The dir
+    # is disposable — created per run and deleted right after — so open
+    # it up: 65534 must traverse/read inputs and write artifacts back.
+    os.chmod(workdir, 0o777)
     with open(os.path.join(workdir, "main.py"), "w", encoding="utf-8") as fh:
         fh.write(code)
     for name, data in input_files.items():
