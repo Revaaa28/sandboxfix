@@ -13,7 +13,7 @@ and a SHA-256 manifest so the results are verifiable.
 ## Architecture
 
 ```
-Browser ──► FastAPI app (Vultr VM, :8080)
+Browser ──► FastAPI app (Vultr VM, :80)
               │  POST /api/run
               ▼
             Agent loop ──► Vultr Serverless Inference (OpenAI-compatible API)
@@ -60,8 +60,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # DevSandbox executes code with THIS interpreter, so it needs the data libs:
 .venv/bin/pip install pandas matplotlib
 
-LLM_STUB=1 SANDBOX_BACKEND=dev .venv/bin/uvicorn app.main:app --port 8080
-# open http://127.0.0.1:8080
+LLM_STUB=1 SANDBOX_BACKEND=dev .venv/bin/uvicorn app.main:app --port 80
+# open http://127.0.0.1:80
 ```
 
 `LLM_STUB=1` swaps the inference API for canned responses (a cleaning script,
@@ -74,19 +74,19 @@ Try it with the bundled sample:
 
 ```bash
 curl -F task="Clean this CSV and save cleaned.csv" \
-     -F file=@samples/messy.csv http://127.0.0.1:8080/api/run
+     -F file=@samples/messy.csv http://127.0.0.1:80/api/run
 ```
 
 ## Production deploy (Vultr VM)
 
 ```bash
 cp .env.example .env   # fill in VULTR_INFERENCE_API_KEY + VULTR_INFERENCE_MODEL
-./deploy.sh            # installs Docker, builds the sandbox image, starts uvicorn on :8080
+./deploy.sh            # installs Docker, builds the sandbox image, starts uvicorn on :80
 ```
 
 `deploy.sh` in detail: installs Docker if missing →
 `docker build -t sandboxfix-sandbox:latest sandbox/` → creates `.venv` and
-installs requirements → restarts uvicorn under nohup on port 8080 → prints the
+installs requirements → restarts uvicorn under nohup on port 80 → prints the
 health check (`GET /healthz` reports the active sandbox backend).
 
 ## Demo script outline

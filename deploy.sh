@@ -28,13 +28,13 @@ if [ -f .env ]; then
   set -a; . ./.env; set +a
 fi
 export SANDBOX_BACKEND="${SANDBOX_BACKEND:-docker}"
-nohup .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080 \
+nohup .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 80 \
   > sandboxfix.log 2>&1 &
 sleep 3
 
 # 5. Status
 echo "[deploy] health check:"
-curl -s http://127.0.0.1:8080/healthz || true
+curl -s http://127.0.0.1:80/healthz || true
 echo
-echo "[deploy] SandboxFix is up on port 8080 (logs: sandboxfix.log)"
+echo "[deploy] SandboxFix is up on port 80 (logs: sandboxfix.log)"
 docker images sandboxfix-sandbox:latest --format "[deploy] sandbox image: {{.Repository}}:{{.Tag}} {{.Size}}"
