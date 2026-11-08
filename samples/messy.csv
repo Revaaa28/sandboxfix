@@ -1,0 +1,9 @@
+name , email , signup_date , plan , plan
+ Alice Smith ,alice@example.com, 2026-01-03, Pro, Pro
+Bob Jones,bob@example.com,2026-01-04,Free,Free
+ Alice Smith ,alice@example.com, 2026-01-03, Pro, Pro
+,,,
+Carol White, carol@example.com ,2026-01-05,pro,pro
+Dave Brown,dave@example.com,,Free,Free
+Eve Davis , eve@example.com,2026-01-06 , Team , Team
+Bob Jones,bob@example.com,2026-01-04,Free,Free

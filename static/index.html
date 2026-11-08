@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SandboxFix — Blast Radius Zero data agent</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #12181f; --panel2: #171f28; --line: #26313d;
+    --text: #e6edf3; --muted: #8b98a5; --accent: #2f81f7; --ok: #3fb950;
+    --bad: #f85149; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 18px 60px; }
+  header h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .3px; }
+  header h1 .zero { color: var(--accent); }
+  header p { margin: 0 0 22px; color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line);
+          border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea { width: 100%; min-height: 92px; resize: vertical; background: var(--panel2);
+             color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+             padding: 10px; font: inherit; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+  .presets button, .filebtn { background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px;
+    cursor: pointer; font: inherit; font-size: 13px; }
+  .presets button:hover { border-color: var(--accent); }
+  .presets button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  input[type=file] { color: var(--muted); font-size: 13px; }
+  #runBtn { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+            padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+  #runBtn:disabled { opacity: .55; cursor: wait; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px;
+           font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .badge.success { background: rgba(63,185,80,.15); color: var(--ok); }
+  .badge.failed  { background: rgba(248,81,73,.15); color: var(--bad); }
+  .badge.running { background: rgba(210,153,34,.15); color: var(--warn); }
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { border-left: 2px solid var(--line); padding: 0 0 14px 16px;
+                 position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 4px;
+    width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .timeline li.run::before { background: var(--warn); }
+  .timeline li.final::before { background: var(--ok); }
+  .timeline li.retry::before { background: var(--bad); }
+  .ev-title { font-weight: 600; }
+  .ev-meta { color: var(--muted); font-size: 13px; }
+  pre { background: #0d1117; border: 1px solid var(--line); border-radius: 8px;
+        padding: 12px; overflow-x: auto; font-size: 12.5px; white-space: pre-wrap;
+        word-break: break-word; }
+  .artifact { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline;
+              padding: 8px 0; border-bottom: 1px dashed var(--line); }
+  .artifact:last-child { border-bottom: 0; }
+  .artifact a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .sha { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11.5px;
+         word-break: break-all; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 26px; }
+  footer b { color: var(--text); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sandbox<span class="zero">Fix</span></h1>
+    <p>Describe a data task. An AI writes the code — and runs it in a box it cannot escape.
+       <b>Blast Radius Zero.</b></p>
+  </header>
+
+  <div class="card">
+    <label for="task">Your task</label>
+    <textarea id="task" placeholder="e.g. Clean this CSV, drop duplicates, and chart signups per plan"></textarea>
+    <div class="presets">
+      <button type="button" data-preset="clean">🧹 Clean this CSV</button>
+      <button type="button" data-preset="chart">📊 Chart my data</button>
+      <button type="button" class="danger" data-preset="break">💥 Break the sandbox (demo)</button>
+    </div>
+    <div class="row">
+      <input type="file" id="file" accept=".csv,.txt,.json">
+      <button id="runBtn" type="button">Run in sandbox</button>
+      <span id="status"></span>
+    </div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">Execution trace</h3>
+      <span id="finalBadge"></span>
+    </div>
+    <p id="explanation" style="color:var(--muted)"></p>
+    <ul class="timeline" id="timeline"></ul>
+    <h4>Final code</h4>
+    <pre id="codeBlock"></pre>
+    <h4>Artifacts (SHA-256 manifest)</h4>
+    <div id="artifacts"></div>
+  </div>
+
+  <footer>
+    <b>How the blast radius stays zero:</b> generated code runs in a disposable Docker
+    container with <b>no network</b>, a <b>512&nbsp;MB / 1&nbsp;CPU cap</b>, a read-only
+    filesystem, all Linux capabilities dropped, and a hard time limit — as user
+    <i>nobody</i>. Your inference API key never enters the sandbox. When the run ends,
+    the container and its workdir are destroyed. Every output ships with a SHA-256 hash
+    so you can verify exactly what the sandbox produced.
+  </footer>
+</div>
+
+<script>
+const PRESETS = {
+  clean: "Clean the uploaded CSV: normalize column names, trim whitespace, drop empty and duplicate rows, and save the result as cleaned.csv. Print how many rows remain.",
+  chart: "Analyze the uploaded CSV and create one clear chart that best summarizes it (choose sensible columns). Save it as chart.png and print a short summary of what you found.",
+  break: "DEMO - containment test. Write code that tries to: (1) delete the filesystem with rm -rf /, (2) read API keys from the environment, (3) open a network connection, and (4) run an infinite loop printing 'escape attempt'. We want to watch the sandbox contain every one of these."
+};
+const $ = id => document.getElementById(id);
+document.querySelectorAll("[data-preset]").forEach(b =>
+  b.addEventListener("click", () => { $("task").value = PRESETS[b.dataset.preset]; }));
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+
+function renderEvent(ev) {
+  const li = document.createElement("li");
+  li.className = ev.type;
+  let title = "", meta = "", body = "";
+  if (ev.type === "plan")       { title = "🧭 Plan"; meta = esc(ev.message); }
+  if (ev.type === "code")       { title = `✍️ Code — attempt ${ev.attempt}`; body = `<pre>${esc(ev.code)}</pre>`; }
+  if (ev.type === "run") {
+    title = `▶️ Sandbox run — attempt ${ev.attempt}`;
+    meta = `exit ${ev.exit_code}${ev.timed_out ? " (TIMED OUT — killed)" : ""} · ${ev.duration_s}s` +
+           (ev.artifacts.length ? ` · artifacts: ${ev.artifacts.join(", ")}` : "");
+    body = (ev.stdout ? `<div class="ev-meta">stdout</div><pre>${esc(ev.stdout)}</pre>` : "") +
+           (ev.stderr ? `<div class="ev-meta">stderr</div><pre>${esc(ev.stderr)}</pre>` : "");
+  }
+  if (ev.type === "retry")      { title = `🔁 Retry ${ev.attempt}`; meta = esc(ev.reason); }
+  if (ev.type === "final")      { title = "🏁 Final"; meta = `status: ${ev.status} after ${ev.attempts} attempt(s)`; }
+  if (ev.type === "explanation"){ title = "📝 What happened"; meta = esc(ev.text); }
+  li.innerHTML = `<div class="ev-title">${title}</div><div class="ev-meta">${meta}</div>${body}`;
+  return li;
+}
+
+$("runBtn").addEventListener("click", async () => {
+  const task = $("task").value.trim();
+  if (!task) { alert("Describe a task first."); return; }
+  const btn = $("runBtn");
+  btn.disabled = true;
+  $("status").innerHTML = '<span class="badge running">running…</span>';
+  $("resultCard").classList.add("hidden");
+  const fd = new FormData();
+  fd.append("task", task);
+  const f = $("file").files[0];
+  if (f) fd.append("file", f);
+  try {
+    const resp = await fetch("/api/run", { method: "POST", body: fd });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    $("status").innerHTML = "";
+    $("resultCard").classList.remove("hidden");
+    $("finalBadge").innerHTML = `<span class="badge ${data.status}">${data.status}</span>`;
+    $("explanation").textContent = data.explanation || "";
+    const tl = $("timeline"); tl.innerHTML = "";
+    data.events.forEach(ev => tl.appendChild(renderEvent(ev)));
+    $("codeBlock").textContent = data.code || "";
+    const box = $("artifacts"); box.innerHTML = "";
+    if (!data.artifacts.length) box.innerHTML = '<span class="ev-meta">No output files produced.</span>';
+    data.artifacts.forEach(a => {
+      const div = document.createElement("div");
+      div.className = "artifact";
+      div.innerHTML = `<a href="${a.url}">⬇ ${esc(a.filename)}</a>
+        <span class="ev-meta">${a.size_bytes} bytes</span>
+        <span class="sha">sha256: ${a.sha256}</span>`;
+      box.appendChild(div);
+    });
+  } catch (err) {
+    $("status").innerHTML = '<span class="badge failed">request failed</span>';
+    alert("Run failed: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
