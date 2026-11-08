@@ -4,83 +4,235 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SandboxFix — Blast Radius Zero data agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.7-8 11C11.4 23.7 8 20 8 15V9l8-3z' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0b0f14; --panel: #12181f; --panel2: #171f28; --line: #26313d;
-    --text: #e6edf3; --muted: #8b98a5; --accent: #2f81f7; --ok: #3fb950;
-    --bad: #f85149; --warn: #d29922;
+    --bg: #070b12; --bg2: #0a101c;
+    --panel: rgba(17, 25, 40, .82); --panel-solid: #0e1624; --inset: #0a1220;
+    --line: rgba(148, 163, 184, .16); --line-strong: rgba(148, 163, 184, .28);
+    --text: #e8eef7; --muted: #94a3b8; --muted2: #64748b;
+    --accent: #3b82f6; --accent2: #38bdf8;
+    --ok: #34d399; --bad: #f87171; --warn: #fbbf24;
+    --radius: 16px;
+    --shadow: 0 20px 50px -12px rgba(2, 6, 17, .65), 0 4px 14px rgba(2, 6, 17, .4);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 18px 60px; }
-  header h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .3px; }
-  header h1 .zero { color: var(--accent); }
-  header p { margin: 0 0 22px; color: var(--muted); }
-  .card { background: var(--panel); border: 1px solid var(--line);
-          border-radius: 10px; padding: 18px; margin-bottom: 18px; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  textarea { width: 100%; min-height: 92px; resize: vertical; background: var(--panel2);
-             color: var(--text); border: 1px solid var(--line); border-radius: 8px;
-             padding: 10px; font: inherit; }
-  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
-  .presets button, .filebtn { background: var(--panel2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px;
-    cursor: pointer; font: inherit; font-size: 13px; }
-  .presets button:hover { border-color: var(--accent); }
-  .presets button.danger:hover { border-color: var(--bad); color: var(--bad); }
-  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  input[type=file] { color: var(--muted); font-size: 13px; }
-  #runBtn { background: var(--accent); color: #fff; border: 0; border-radius: 8px;
-            padding: 10px 22px; font: inherit; font-weight: 600; cursor: pointer; }
-  #runBtn:disabled { opacity: .55; cursor: wait; }
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px;
-           font-size: 12px; font-weight: 700; text-transform: uppercase; }
-  .badge.success { background: rgba(63,185,80,.15); color: var(--ok); }
-  .badge.failed  { background: rgba(248,81,73,.15); color: var(--bad); }
-  .badge.running { background: rgba(210,153,34,.15); color: var(--warn); }
-  .timeline { list-style: none; margin: 0; padding: 0; }
-  .timeline li { border-left: 2px solid var(--line); padding: 0 0 14px 16px;
-                 position: relative; }
-  .timeline li::before { content: ""; position: absolute; left: -6px; top: 4px;
-    width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-  .timeline li.run::before { background: var(--warn); }
-  .timeline li.final::before { background: var(--ok); }
-  .timeline li.retry::before { background: var(--bad); }
-  .ev-title { font-weight: 600; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg);
+    font: 15.5px/1.6 "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    background-image:
+      radial-gradient(900px 480px at 85% -10%, rgba(56, 189, 248, .13), transparent 60%),
+      radial-gradient(820px 520px at -10% 0%, rgba(37, 99, 235, .16), transparent 55%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 340px);
+    background-attachment: fixed;
+  }
+  ::selection { background: rgba(59, 130, 246, .35); }
+  a { color: var(--accent2); }
+
+  /* ---------- nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: rgba(7, 11, 18, .72); border-bottom: 1px solid var(--line);
+  }
+  .nav-in { max-width: 1120px; margin: 0 auto; padding: 13px 24px;
+            display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--text); }
+  .brand .mark { width: 34px; height: 34px; border-radius: 9px; flex: none;
+    background: linear-gradient(135deg, #2563eb, #38bdf8);
+    display: grid; place-items: center; box-shadow: 0 6px 16px -4px rgba(37, 99, 235, .55); }
+  .brand .name { font-weight: 800; font-size: 18.5px; letter-spacing: -.02em; }
+  .brand .name span { color: var(--accent2); }
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .live { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600;
+    color: var(--ok); background: rgba(52, 211, 153, .09); border: 1px solid rgba(52, 211, 153, .25);
+    padding: 5px 12px; border-radius: 999px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, .5); animation: pulse 2.2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); } }
+  .gh { display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+    color: var(--text); font-size: 13.5px; font-weight: 600;
+    border: 1px solid var(--line-strong); border-radius: 10px; padding: 7px 14px;
+    background: rgba(148, 163, 184, .06); transition: border-color .15s, background .15s; }
+  .gh:hover { border-color: var(--accent); background: rgba(59, 130, 246, .1); }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 72px; }
+
+  /* ---------- hero ---------- */
+  .hero { text-align: center; padding: 72px 0 40px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase; color: #bcd7ff;
+    border: 1px solid rgba(59, 130, 246, .35); background: rgba(37, 99, 235, .1);
+    padding: 7px 15px; border-radius: 999px; }
+  .hero h1 { margin: 26px auto 18px; max-width: 820px;
+    font-size: clamp(38px, 5.6vw, 58px); line-height: 1.08; font-weight: 800; letter-spacing: -.03em; }
+  .hero h1 .grad { background: linear-gradient(92deg, #60a5fa, #38bdf8 55%, #22d3ee);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { margin: 0 auto; max-width: 680px; color: var(--muted); font-size: 17.5px; line-height: 1.65; }
+  .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 30px; }
+  .stat { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600;
+    color: #cbd5e1; background: var(--panel); border: 1px solid var(--line);
+    padding: 8px 15px; border-radius: 999px; }
+  .stat svg { flex: none; }
+
+  /* ---------- app card ---------- */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+          box-shadow: var(--shadow); padding: 26px; margin-bottom: 22px;
+          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .card-head h2, .card-head h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .card-head .sub { color: var(--muted2); font-size: 13px; font-weight: 500; }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 104px; resize: vertical; background: var(--inset);
+             color: var(--text); border: 1px solid var(--line-strong); border-radius: 12px;
+             padding: 13px 15px; font: inherit; font-size: 15px; outline: none;
+             transition: border-color .15s, box-shadow .15s; }
+  textarea::placeholder { color: var(--muted2); }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, .22); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+  .presets button { background: rgba(148, 163, 184, .07); color: #dbe4f0;
+    border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 15px;
+    cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 500;
+    transition: border-color .15s, background .15s, color .15s; }
+  .presets button:hover { border-color: var(--accent); background: rgba(59, 130, 246, .12); }
+  .presets button.danger:hover { border-color: var(--bad); color: var(--bad); background: rgba(248, 113, 113, .08); }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .filewrap { display: inline-flex; align-items: center; gap: 10px; flex: 1 1 260px;
+    border: 1px dashed var(--line-strong); border-radius: 12px; padding: 9px 13px; background: rgba(148, 163, 184, .04); }
+  input[type=file] { color: var(--muted); font: inherit; font-size: 13.5px; max-width: 100%; }
+  input[type=file]::file-selector-button { font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--text); background: rgba(148, 163, 184, .12); border: 1px solid var(--line-strong);
+    border-radius: 8px; padding: 6px 12px; margin-right: 10px; cursor: pointer; }
+  input[type=file]::file-selector-button:hover { border-color: var(--accent); }
+  #runBtn { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; border: 0;
+            border-radius: 12px; padding: 12px 26px; font: inherit; font-size: 15px; font-weight: 700;
+            cursor: pointer; box-shadow: 0 10px 24px -8px rgba(37, 99, 235, .6);
+            transition: transform .12s, box-shadow .12s, opacity .12s; }
+  #runBtn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px -8px rgba(37, 99, 235, .7); }
+  #runBtn:active { transform: translateY(0); }
+  #runBtn:disabled { opacity: .55; cursor: wait; transform: none; }
+
+  .badge { display: inline-block; padding: 3px 11px; border-radius: 999px;
+           font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .badge.success { background: rgba(52, 211, 153, .13); color: var(--ok); }
+  .badge.failed  { background: rgba(248, 113, 113, .13); color: var(--bad); }
+  .badge.running { background: rgba(251, 191, 36, .13); color: var(--warn); }
+
+  /* ---------- trace ---------- */
+  .timeline { list-style: none; margin: 6px 0 0; padding: 0; }
+  .timeline li { border-left: 2px solid var(--line-strong); padding: 0 0 16px 18px; position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 5px;
+    width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+  .timeline li.run::before { background: var(--warn); box-shadow: 0 0 0 3px rgba(251, 191, 36, .16); }
+  .timeline li.final::before { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, .16); }
+  .timeline li.retry::before { background: var(--bad); box-shadow: 0 0 0 3px rgba(248, 113, 113, .16); }
+  .ev-title { font-weight: 600; font-size: 14.5px; }
   .ev-meta { color: var(--muted); font-size: 13px; }
-  pre { background: #0d1117; border: 1px solid var(--line); border-radius: 8px;
-        padding: 12px; overflow-x: auto; font-size: 12.5px; white-space: pre-wrap;
-        word-break: break-word; }
+  pre { background: #060b14; border: 1px solid var(--line); border-radius: 10px;
+        padding: 13px 15px; overflow-x: auto; font-size: 12.8px; line-height: 1.55;
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap; word-break: break-word; }
   .artifact { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline;
-              padding: 8px 0; border-bottom: 1px dashed var(--line); }
+              padding: 9px 0; border-bottom: 1px dashed var(--line); }
   .artifact:last-child { border-bottom: 0; }
-  .artifact a { color: var(--accent); font-weight: 600; text-decoration: none; }
-  .sha { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11.5px;
-         word-break: break-all; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 26px; }
-  footer b { color: var(--text); }
+  .artifact a { color: var(--accent2); font-weight: 600; text-decoration: none; }
+  .artifact a:hover { text-decoration: underline; }
+  .sha { color: var(--muted2); font-family: "JetBrains Mono", ui-monospace, monospace;
+         font-size: 11.5px; word-break: break-all; }
+  .secttl { font-size: 13px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+            color: var(--muted); margin: 22px 0 8px; }
+  #explanation { color: var(--muted); margin: 2px 0 10px; }
+
+  /* ---------- sections ---------- */
+  .section { padding: 44px 0 6px; }
+  .section h2 { text-align: center; font-size: 27px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 8px; }
+  .section .lede { text-align: center; color: var(--muted); max-width: 620px; margin: 0 auto 30px; font-size: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .feat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .feat .ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: rgba(59, 130, 246, .12); border: 1px solid rgba(59, 130, 246, .25); margin-bottom: 13px; }
+  .feat h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 700; }
+  .feat p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.6; }
+  .feat code { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #bcd7ff;
+    background: rgba(59, 130, 246, .1); padding: 1px 6px; border-radius: 6px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .step .num { font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 600; color: var(--accent2); }
+  .step h3 { margin: 8px 0 6px; font-size: 15.5px; font-weight: 700; }
+  .step p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.6; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 54px; padding-top: 26px;
+           color: var(--muted2); font-size: 13.5px; display: flex; flex-wrap: wrap;
+           gap: 8px 22px; justify-content: space-between; }
+  footer b { color: var(--muted); font-weight: 600; }
   .hidden { display: none; }
+  @media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, 1fr); } .grid3 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) {
+    .grid4 { grid-template-columns: 1fr; }
+    .hero { padding: 48px 0 30px; }
+    .card { padding: 20px; }
+    .nav-in, .wrap { padding-left: 16px; padding-right: 16px; }
+  }
 </style>
 </head>
 <body>
+
+<nav class="nav">
+  <div class="nav-in">
+    <a class="brand" href="/">
+      <span class="mark">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3l7 2.6V11c0 4.3-3 7.6-7 9.4C8 18.6 5 15.3 5 11V5.6L12 3z"/></svg>
+      </span>
+      <span class="name">Sandbox<span>Fix</span></span>
+    </a>
+    <div class="nav-right">
+      <span class="live"><i></i>Live on Vultr</span>
+      <a class="gh" href="https://github.com/Revaaa28/sandboxfix" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</nav>
+
 <div class="wrap">
-  <header>
-    <h1>Sandbox<span class="zero">Fix</span></h1>
-    <p>Describe a data task. An AI writes the code — and runs it in a box it cannot escape.
-       <b>Blast Radius Zero.</b></p>
-  </header>
+
+  <section class="hero">
+    <span class="eyebrow">Vultr Agent Rush · Challenge 1 — Blast Radius Zero</span>
+    <h1>AI writes the code.<br><span class="grad">The sandbox takes the risk.</span></h1>
+    <p>Describe a data task in plain English. SandboxFix turns it into Python, executes it inside a
+       disposable Docker sandbox it cannot escape, and returns results you can verify — every output
+       hashed with SHA-256.</p>
+    <div class="stats">
+      <span class="stat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01M1.5 1.5l21 21"/></svg>No network access</span>
+      <span class="stat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>512 MB · 1 CPU cap</span>
+      <span class="stat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>30 s hard time limit</span>
+      <span class="stat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>SHA-256 verified outputs</span>
+    </div>
+  </section>
 
   <div class="card">
+    <div class="card-head">
+      <h2>Run a task</h2>
+      <span class="sub">Powered by Vultr Serverless Inference</span>
+    </div>
     <label for="task">Your task</label>
     <textarea id="task" placeholder="e.g. Clean this CSV, drop duplicates, and chart signups per plan"></textarea>
     <div class="presets">
-      <button type="button" data-preset="clean">🧹 Clean this CSV</button>
-      <button type="button" data-preset="chart">📊 Chart my data</button>
-      <button type="button" class="danger" data-preset="break">💥 Break the sandbox (demo)</button>
+      <button type="button" data-preset="clean">Clean this CSV</button>
+      <button type="button" data-preset="chart">Chart my data</button>
+      <button type="button" class="danger" data-preset="break">Break the sandbox (demo)</button>
     </div>
     <div class="row">
-      <input type="file" id="file" accept=".csv,.txt,.json">
+      <span class="filewrap">
+        <input type="file" id="file" accept=".csv,.txt,.json">
+      </span>
       <button id="runBtn" type="button">Run in sandbox</button>
       <span id="status"></span>
     </div>
@@ -91,21 +243,74 @@
       <h3 style="margin:0">Execution trace</h3>
       <span id="finalBadge"></span>
     </div>
-    <p id="explanation" style="color:var(--muted)"></p>
+    <p id="explanation"></p>
     <ul class="timeline" id="timeline"></ul>
-    <h4>Final code</h4>
+    <div class="secttl">Final code</div>
     <pre id="codeBlock"></pre>
-    <h4>Artifacts (SHA-256 manifest)</h4>
+    <div class="secttl">Artifacts — SHA-256 manifest</div>
     <div id="artifacts"></div>
   </div>
 
+  <section class="section">
+    <h2>How the blast radius stays zero</h2>
+    <p class="lede">Generated code is untrusted by definition. SandboxFix treats every run as hostile
+       and contains it on four independent layers.</p>
+    <div class="grid4">
+      <div class="feat">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 2.6V11c0 4.3-3 7.6-7 9.4C8 18.6 5 15.3 5 11V5.6L12 3z"/></svg></div>
+        <h3>Process isolation</h3>
+        <p>Every attempt runs in its own container: <code>--network none</code>, read-only rootfs,
+           <code>--cap-drop ALL</code>, no-new-privileges, as user <code>nobody</code> (65534).</p>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Secret hygiene</h3>
+        <p>The inference API key exists only in the web app's environment. It is never passed into the
+           sandbox — and the sandbox has no network to exfiltrate anything with anyway.</p>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg></div>
+        <h3>Resource limits</h3>
+        <p>512 MB RAM with no swap escape, 1 CPU, a 128-PID fork-bomb brake, and a hard 30-second
+           wall-clock kill enforced by the app — not just the client.</p>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 13h9l1-13"/></svg></div>
+        <h3>Lifecycle destruction</h3>
+        <p>Containers are <code>--rm</code> and workdirs are deleted after artifact collection.
+           Nothing the generated code creates persists anywhere.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>How it works</h2>
+    <p class="lede">Errors are data, not disasters — the agent loop turns tracebacks into patches
+       until the task succeeds or the attempt budget runs out.</p>
+    <div class="grid3">
+      <div class="step">
+        <span class="num">01</span>
+        <h3>Describe the task</h3>
+        <p>Plain English, plus an optional CSV upload. No code, no setup — just say what "done" looks like.</p>
+      </div>
+      <div class="step">
+        <span class="num">02</span>
+        <h3>AI writes &amp; patches code</h3>
+        <p>The model writes Python for the task. If a run fails, the traceback goes back to the model,
+           which patches and retries — up to 3 attempts, all visible in the trace.</p>
+      </div>
+      <div class="step">
+        <span class="num">03</span>
+        <h3>Collect verified artifacts</h3>
+        <p>You get the output files, the exact code that produced them, and a SHA-256 manifest —
+           so the results are checkable by anyone, anywhere.</p>
+      </div>
+    </div>
+  </section>
+
   <footer>
-    <b>How the blast radius stays zero:</b> generated code runs in a disposable Docker
-    container with <b>no network</b>, a <b>512&nbsp;MB / 1&nbsp;CPU cap</b>, a read-only
-    filesystem, all Linux capabilities dropped, and a hard time limit — as user
-    <i>nobody</i>. Your inference API key never enters the sandbox. When the run ends,
-    the container and its workdir are destroyed. Every output ships with a SHA-256 hash
-    so you can verify exactly what the sandbox produced.
+    <span><b>SandboxFix</b> — Blast Radius Zero data agent</span>
+    <span>Built on Vultr Cloud Compute · Vultr Serverless Inference · Docker · FastAPI</span>
   </footer>
 </div>
 
